@@ -1,0 +1,10 @@
+# Iteration Log (`v1.0 → v4.2.0` & `v4.3` Plan)
+
+| Version | Key Changes | Verified Outcome & Lessons Learned |
+| :--- | :--- | :--- |
+| **`v1.0 – v1.2`** | STDC1 4-class office baseline + label purification + postproc tuning | Proved zero-CPU-fallback RV1126B pipeline; established baseline office segmentation. |
+| **`v2.0 – v2.1`** | Upgraded to `PPLiteSegResNet18Fast` (ResNet-18); multi-domain office + home training | Eliminated curved fisheye grout dots while preserving legacy office parity. |
+| **`v3.0 – v3.1`** | Expanded to 5 classes (`+DynamicPersonPet`); unified cross-domain curtain/door semantics | Caught doorway regression via automated full-set false-red scanning; restored 6/6 open doorways. |
+| **`v4.0 – v4.1`** | Clean ImageNet-1K from-scratch training + 5,000+ low-angle home robot frames + Poison-Mask X-Ray (`60` poison dropped, `355` curtain fixes, `88` false-dynamic fixes) | Eliminated backlit glass balcony glare (`B1: 0/760`). Revealed 4 low-zone failure buckets (`B2` baseboard climb, `B3` under-TV bleed, `B4A` flat books, `B4B` unboxed cushions). |
+| **`v4.2.0`** *(Current Release)* | Upward-only `0..22 px` contact-band pixel weighting (`2.8–3.0×`) + GPU focused `0.80 * l_contact_fg` + `book 3×` boost + Golden Blind GT (`15` glossy-tile reflection GT bugs fixed) + symmetric `0.80 → 0.70` confidence gate sweep + RV1126B full-screen touch HUD & lossless forensic recorder | Slashed `B2` baseboard climb `-59%`, `B3` under-furniture bleed `-75%`, `book` safety `27/27 (100%)`; `19.83 FPS` headless / `12.17 FPS` live HUD recording on RV1126B (`1.28M+` frames endurance). Symmetric threshold sweep proved `0.70` beats `0.60` (avoiding 10× frosted-wall false-green). |
+| **`v4.3`** *(Planned)* | Add real `sc850sl` glossy white office tile clips (captured by on-board forensic recorder) + close-up frosted walls + low `2–4 cm` black iron bars + dark under-bed cavities | Root-cause field forensics (`681` live frames, INT8 vs FP32 vs `v4.1` cross-check) proved glossy white fluorescent-glare tiles drop `p_floor` to `0.60–0.69` due to `sc850sl` exposure/domain shift amplified by `v4.2` anti-climb weighting. |

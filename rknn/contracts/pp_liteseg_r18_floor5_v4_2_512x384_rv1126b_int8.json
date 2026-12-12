@@ -1,0 +1,71 @@
+{
+  "contract_version": "4.2.0",
+  "profile": "pp-liteseg-floor5-512x384",
+  "model_file": "pp_liteseg_r18_floor5_v4_2_512x384_rv1126b_int8.rknn",
+  "model_bytes": 12567125,
+  "model_sha256": "f21240b0376924922572e8f462df9f8cba5eabe1165830c3cdcc82ceccc7dbaf",
+  "source_onnx_file": "pp_liteseg_r18_floor5_v4_2_512x384_opset12.onnx",
+  "source_onnx_sha256": "677dcaca84878c50db2849a8e55d7c12769a843082fd27e78499bf0f8a2e4fdd",
+  "target_platform": "rv1126b",
+  "rknn_toolkit2_version": "2.3.2",
+  "architecture": "PPLiteSegResNet18Fast(num_classes=5, zero-CPU-fallback)",
+  "initialization": "Clean ImageNet-1K ResNet-18 (from-scratch 24 epochs; best_epoch=22; 0..22px upward contact-band 2.8-3.0x weighting + 0.80*l_contact_fg + flat-object 3x boost)",
+  "input": {
+    "name": "input_rgb",
+    "layout": "NHWC_UINT8_RGB",
+    "width": 512,
+    "height": 384,
+    "mean_values": [123.675, 116.28, 103.53],
+    "std_values": [58.395, 57.12, 57.375]
+  },
+  "output": {
+    "name": "logits",
+    "layout": "NCHW_INT8",
+    "width": 256,
+    "height": 192,
+    "num_classes": 5,
+    "classes": [
+      {"id": 0, "name": "traversable_floor", "nav_role": "TraversableFloor"},
+      {"id": 1, "name": "rigid_obstacle", "nav_role": "StaticObstacle"},
+      {"id": 2, "name": "thin_hazard", "nav_role": "StaticObstacle"},
+      {"id": 3, "name": "wall_background", "nav_role": "StaticObstacle"},
+      {"id": 4, "name": "dynamic_person_pet", "nav_role": "DynamicObject"}
+    ]
+  },
+  "cpp_postprocess_contract": {
+    "static_obstacle_probability_sum_classes": [1, 2, 3],
+    "dynamic_object_class": 4,
+    "recommended_confidence_gate": 0.70,
+    "confidence_gate_rationale": "Symmetric 1,020-frame INT8 sweep proved 0.70 cuts floor Unknown holes by 51-56%, peaks legacy office Floor IoU at 97.00% while keeping frosted-wall B1 safe, and preserves flat-book safety at 27/27 (100%).",
+    "speck_suppression_max_area_px": 12,
+    "speck_suppression_implementation": "zero-allocation lexicographic-seed bounded-12 stack BFS (8-connected)",
+    "nchw_fast_path": "4-core flat-plane float INT8 exp-LUT"
+  },
+  "verified_rv1126b_silicon_benchmark": {
+    "board": "Rockchip RV1126B EVB1 V12",
+    "sensor": "sc850sl (3840x2160@30fps BGGR10 -> 640x480 VI)",
+    "headless_150f_fps": 19.83,
+    "headless_npu_run_mean_ms": 32.19,
+    "headless_npu_run_p95_ms": 32.31,
+    "headless_postprocess_mean_ms": 9.40,
+    "headless_cpu_percent": 67.59,
+    "dsi_bigscreen_1072x1440_fps": 13.12,
+    "dsi_hud_recorder_1072x1792_fps": 12.17,
+    "endurance_verified_frames": 1280670,
+    "errors_timeouts_invalid": 0
+  },
+  "verified_int8_blind_audit_metrics": {
+    "b1_high_wall_glare_argmax": "0/760 PASS (0/4365 on full 14m33s blind monochrome video)",
+    "b2_baseboard_climb_home500": "27 -> 11 (argmax), 4/500 at gate=0.70 (mono=0/180)",
+    "b3_under_furniture_home500": "4 -> 1/500 PASS",
+    "b4b_swallowed_rigid_home500_golden": "7/500 (argmax), 4/500 at gate=0.70 PASS",
+    "book_recall_home500_gate070": "92.6% (25/27 valid_obs), 100.0% (27/27 not_floor safety)",
+    "wire_valid_obs_gate070": "98.6% (70/71)",
+    "feces_valid_obs_gate070": "98.0% (49/50)",
+    "mono_home_180_floor_iou_gate070": 98.22,
+    "rgb_home_500_gold_floor_iou_gate070": 92.60,
+    "legacy_office_340_floor_iou_gate070": 97.00,
+    "fp32_vs_int8_cos_sim": 0.999488,
+    "fp32_vs_int8_argmax_agree": 0.9916
+  }
+}

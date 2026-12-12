@@ -1,0 +1,12 @@
+# Core vision & numerical stack
+numpy>=1.24.0
+opencv-python>=4.8.0
+
+# Training & ONNX export
+torch>=2.1.0
+torchvision>=0.16.0
+onnx>=1.14.0
+onnxruntime>=1.16.0
+
+# Note: For RV1126B INT8 quantization (rknn/export_rknn_int8.py), install Rockchip's
+# official rknn-toolkit2==2.3.2 on an x86_64 Linux host (see docs/rv1126b_deployment.md).

@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# C++ builds
+build/
+edge_cpp/build/
+*.o
+*.a
+*.so
+
+# Model weights, datasets, and large media (host via GitHub Releases!)
+*.pt
+*.pth
+*.onnx
+*.rknn
+*.bin
+*.ppm
+*.mp4
+*.avi
+*.mov
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+
+# Local working directories & private docs
+data/
+datasets/
+outputs/
+recordings/
+.env
+*.docx
+*.pdf
+.DS_Store
+Thumbs.db
