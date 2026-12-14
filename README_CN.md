@@ -2,7 +2,7 @@
 
 **面向室内移动机器人的瑞芯微 NPU 零 CPU 回退地面与障碍物语义分割全栈方案（RV1126B 实机验证）**
 
-[English README](README.md) · [模型与后处理架构](docs/architecture.md) · [对抗审计方法论](docs/audit_methodology.md) · [v1→v4.2 迭代复盘](docs/iteration_log.md) · [RV1126B 部署指南](docs/rv1126b_deployment.md)
+[English README](README.md) · [模型与后处理架构](docs/architecture.md) · [5类精标数据集说明](docs/dataset.md) · [对抗审计方法论](docs/audit_methodology.md) · [v1→v4.2 迭代复盘](docs/iteration_log.md) · [RV1126B 部署指南](docs/rv1126b_deployment.md)
 
 ---
 
@@ -58,8 +58,9 @@ cmake --build edge_cpp/build -j
 ctest --test-dir edge_cpp/build --output-on-failure
 ```
 
-### 2. 训练、量化与对抗排雷
-完整命令见 [README.md](README.md#quick-start) 及 [docs/rv1126b_deployment.md](docs/rv1126b_deployment.md)。预训练权重（`v4.2.0` `.rknn` 与 `.onnx`）发布在 **GitHub Releases**，请核对 `SHA256SUMS.txt` 后部署。
+### 2. 训练、数据集对齐、量化与对抗排雷
+- 预训练权重（`v4.2.0` `.rknn` / `.onnx`）与 **5,989 张 5 类净化掩码 + 500 张盲测 Golden GT 精标包**（`robot6000_floor5_purified_masks_v4_2.tar.gz`，仅 `8.90 MB`，不含第三方原图）均发布在 **GitHub Releases**，请核对 `SHA256SUMS.txt` 后使用；
+- 数据集配对脚本与训练/部署完整命令见 [docs/dataset.md](docs/dataset.md)、[README.md](README.md#quick-start) 及 [docs/rv1126b_deployment.md](docs/rv1126b_deployment.md)。
 
 ---
 

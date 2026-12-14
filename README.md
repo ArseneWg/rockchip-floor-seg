@@ -2,7 +2,7 @@
 
 **Zero-CPU-Fallback Monocular Floor & Obstacle Semantic Segmentation for Indoor Mobile Robots on Rockchip NPU (Verified on RV1126B)**
 
-[中文文档 (README_CN.md)](README_CN.md) · [Architecture](docs/architecture.md) · [Audit Methodology](docs/audit_methodology.md) · [Iteration Log](docs/iteration_log.md) · [RV1126B Deployment](docs/rv1126b_deployment.md)
+[中文文档 (README_CN.md)](README_CN.md) · [Architecture](docs/architecture.md) · [Dataset Masks](docs/dataset.md) · [Audit Methodology](docs/audit_methodology.md) · [Iteration Log](docs/iteration_log.md) · [RV1126B Deployment](docs/rv1126b_deployment.md)
 
 ---
 
@@ -76,16 +76,17 @@ All numbers below are measured on **100% blind holdout datasets** (zero overlap 
 
 ---
 
-## Pretrained Weights (`Release v4.2.0`)
+## Pretrained Weights & Purified Dataset Masks (`Release v4.2.0`)
 
-Binary weights are hosted in **GitHub Releases** (not tracked in Git history) with full SHA-256 verification:
+Binary weights and derivative 5-class purified masks are hosted in **GitHub Releases** (not tracked in Git history) with full SHA-256 verification:
 
 | Artifact | Size | SHA-256 |
 | :--- | :---: | :--- |
 | `pp_liteseg_r18_floor5_v4_2_512x384_rv1126b_int8.rknn` | `12.57 MB` | `f21240b0376924922572e8f462df9f8cba5eabe1165830c3cdcc82ceccc7dbaf` |
 | `pp_liteseg_r18_floor5_v4_2_512x384_opset12.onnx` | `45.34 MB` | `677dcaca84878c50db2849a8e55d7c12769a843082fd27e78499bf0f8a2e4fdd` |
+| `robot6000_floor5_purified_masks_v4_2.tar.gz` *(5,989 masks + 500 Golden Blind GT + split, no raw images)* | `8.90 MB` | `7d0f52f8a82fae4ad1cb4f87ed1b3cbb57bf7878e7ca4ce2749b048b5239c6db` |
 
-Contract metadata: [`rknn/contracts/pp_liteseg_r18_floor5_v4_2_512x384_rv1126b_int8.json`](rknn/contracts/pp_liteseg_r18_floor5_v4_2_512x384_rv1126b_int8.json)
+Contract metadata: [`rknn/contracts/pp_liteseg_r18_floor5_v4_2_512x384_rv1126b_int8.json`](rknn/contracts/pp_liteseg_r18_floor5_v4_2_512x384_rv1126b_int8.json) · Dataset alignment guide: [`docs/dataset.md`](docs/dataset.md)
 
 ---
 
