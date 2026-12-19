@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Clean From-Scratch Training & Opset-12 ONNX Export for PPLiteSegResNet18Fast (v4.2).
+Clean From-Scratch Training & Opset-12 ONNX Export for PPLiteSegResNet18Fast (v4.3).
 
 Manifest JSON format (--manifest):
 {
@@ -11,9 +11,10 @@ Manifest JSON format (--manifest):
     {"image": "...", "mask": "...", "domain": "val_home"}
   ]
 }
-Supports multi-domain stratified sampling, synthetic fisheye / curved grout / backlit glare
-augmentations, 0..22 px upward contact-band anti-climb loss, baseboard-aware checkpoint
-selection, idempotency guard, and direct static batch-1 ONNX opset-12 export.
+Supports multi-domain stratified sampling, synthetic fisheye / curved grout / backlit glare /
+floor-interior ceiling-LED specular glare / controlled pitch-down crop / wide AE jitter
+augmentations, 0..22 px upward contact-band anti-climb loss, baseboard- & confidence-aware
+checkpoint selection, idempotency guard, and direct static batch-1 ONNX opset-12 export.
 """
 from __future__ import annotations
 
@@ -127,6 +128,47 @@ class FloorSeg5Dataset(Dataset):
             f = f + self.rng.uniform(70.0, 155.0) * flare[:, :, None]
         return np.clip(f, 0, 255).astype(np.uint8)
 
+    def _floor_specular_ceiling_glare(self, rgb_in: np.ndarray, mask_out: np.ndarray) -> np.ndarray:
+        """Inject soft ceiling-LED / window specular reflections strictly inside eroded GT floor."""
+        fl = cv2.resize((mask_out == 0).astype(np.uint8), (INPUT_W, INPUT_H), interpolation=cv2.INTER_NEAREST)
+        fl_safe = cv2.erode(fl, np.ones((11, 11), np.uint8))
+        ys, xs = np.where(fl_safe > 0)
+        if ys.size < 3000:
+            return rgb_in
+        f = rgb_in.astype(np.float32)
+        glow = np.zeros((INPUT_H, INPUT_W), dtype=np.float32)
+        for _ in range(self.rng.randint(1, 3)):
+            idx = self.rng.randint(0, ys.size - 1)
+            cy, cx = int(ys[idx]), int(xs[idx])
+            rx, ry = self.rng.randint(14, 58), self.rng.randint(10, 42)
+            cv2.ellipse(glow, (cx, cy), (rx, ry), self.rng.uniform(-20.0, 20.0), 0, 360, self.rng.uniform(45.0, 105.0), -1)
+        glow = cv2.GaussianBlur(glow, (0, 0), sigmaX=self.rng.uniform(6.0, 16.0))
+        soft_mask = cv2.GaussianBlur(fl_safe.astype(np.float32), (9, 9), 0)
+        f = f + (glow * soft_mask)[:, :, None]
+        return np.clip(f, 0, 255).astype(np.uint8)
+
+    def _controlled_pitch_down_crop(self, rgb_in: np.ndarray, mask_out: np.ndarray):
+        """
+        Simulate downward camera pitch (e.g. handheld/tilted glossy-tile views) by cropping the
+        lower 56..78% of the frame, strictly requiring >=14% non-floor, >=35% floor, and >=65%
+        top-strip obstacle coverage so wall/baseboard boundary cues are never lost.
+        """
+        sc = self.rng.uniform(0.56, 0.78)
+        ch, cw = int(round(INPUT_H * sc)), int(round(INPUT_W * sc))
+        y0 = INPUT_H - ch
+        x0 = self.rng.randint(0, max(0, INPUT_W - cw))
+        cm = mask_out[y0 // 2 : OUT_H, x0 // 2 : x0 // 2 + cw // 2]
+        if cm.size < 400:
+            return rgb_in, mask_out
+        fl_r = float((cm == 0).sum()) / float(cm.size)
+        nf_r = float(((cm != 0) & (cm != 255)).sum()) / float(cm.size)
+        top_nf = float((cm[: max(4, cm.shape[0] // 6), :] != 0).mean())
+        if fl_r >= 0.35 and nf_r >= 0.14 and top_nf >= 0.65:
+            rgb_c = cv2.resize(rgb_in[y0:INPUT_H, x0 : x0 + cw], (INPUT_W, INPUT_H), interpolation=cv2.INTER_LINEAR)
+            msk_c = cv2.resize(cm, (OUT_W, OUT_H), interpolation=cv2.INTER_NEAREST)
+            return rgb_c, msk_c
+        return rgb_in, mask_out
+
     def __getitem__(self, idx: int):
         rec = self.records[idx]
         dom = rec.get("domain", "generic")
@@ -145,7 +187,9 @@ class FloorSeg5Dataset(Dataset):
                 (mx5, my5), (mx2, my2) = self.rng.choice(FISHEYE_LUTS)
                 rgb_in = cv2.remap(rgb_in, mx5, my5, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
                 mask_out = cv2.remap(mask_out, mx2, my2, cv2.INTER_NEAREST, borderMode=cv2.BORDER_REFLECT_101)
-            if self.rng.random() < 0.25 and (mask_out == 0).sum() > 800:
+            if self.rng.random() < 0.18:
+                rgb_in, mask_out = self._controlled_pitch_down_crop(rgb_in, mask_out)
+            elif self.rng.random() < 0.22 and (mask_out == 0).sum() > 800:
                 sc = self.rng.uniform(0.84, 0.97)
                 ch, cw = int(round(INPUT_H * sc)), int(round(INPUT_W * sc))
                 y0, x0 = self.rng.randint(0, INPUT_H - ch), self.rng.randint(0, INPUT_W - cw)
@@ -153,13 +197,15 @@ class FloorSeg5Dataset(Dataset):
                 mask_out = cv2.resize(mask_out[y0 // 2:y0 // 2 + ch // 2, x0 // 2:x0 // 2 + cw // 2], (OUT_W, OUT_H), interpolation=cv2.INTER_NEAREST)
             if self.rng.random() < 0.45:
                 rgb_in = self._curved_and_cross_grout(rgb_in, mask_out)
-            if self.rng.random() < 0.25:
+            if self.rng.random() < 0.30:
+                rgb_in = self._floor_specular_ceiling_glare(rgb_in, mask_out)
+            if self.rng.random() < 0.22:
                 rgb_in = self._backlit_window_glare(rgb_in)
             if dom != "mono" and self.rng.random() < 0.35:
                 g = cv2.cvtColor(rgb_in, cv2.COLOR_RGB2GRAY)
                 rgb_in = np.stack([g, g, g], axis=-1)
-            if self.rng.random() < 0.60:
-                f = rgb_in.astype(np.float32) * self.rng.uniform(0.78, 1.24) + self.rng.uniform(-18.0, 18.0)
+            if self.rng.random() < 0.65:
+                f = rgb_in.astype(np.float32) * self.rng.uniform(0.74, 1.38) + self.rng.uniform(-20.0, 34.0)
                 rgb_in = np.clip(f, 0, 255).astype(np.uint8)
 
         pw = make_contact_weight(mask_out)
@@ -242,12 +288,19 @@ def evaluate(model: PPLiteSegResNet18Fast, loader: DataLoader, device: torch.dev
     model.eval()
     conf = np.zeros((5, 5), dtype=np.int64)
     bb_trig = cfg_sum = ctot_sum = tot = 0
+    unk70_gtfl = gtfl_tot = 0
     for x, y, _ in loader:
         with torch.amp.autocast(device.type, enabled=(device.type == "cuda")):
-            pr = model(x.to(device)).argmax(dim=1).cpu().numpy().astype(np.uint8)
+            lg = model(x.to(device)).float()
+            probs = torch.softmax(lg, dim=1)
+        pr = lg.argmax(dim=1).cpu().numpy().astype(np.uint8)
+        pfl = probs[:, 0].cpu().numpy()
         gt = y.numpy()
         v = (gt >= 0) & (gt < 5)
         conf += np.bincount(5 * gt[v].astype(int) + pr[v].astype(int), minlength=25).reshape(5, 5)
+        gf = (gt == 0) & v
+        unk70_gtfl += int((gf & (pfl < 0.70)).sum())
+        gtfl_tot += int(gf.sum())
         for b in range(pr.shape[0]):
             tot += 1
             tr, cfg, ctot = _baseboard_stats(pr[b], gt[b])
@@ -263,6 +316,7 @@ def evaluate(model: PPLiteSegResNet18Fast, loader: DataLoader, device: torch.dev
         "floor_iou": round(ious[0], 5),
         "floor_fp_rate": round(fl_fp, 5),
         "floor_fn_rate": round(fl_fn, 5),
+        "floor_unk70_rate": round(unk70_gtfl / max(1, gtfl_tot), 5),
         "baseboard_climb_rate": round(bb_trig / max(1, tot), 5),
         "contact_fg_rate": round(cfg_sum / max(1, ctot_sum), 5),
         "total_frames": tot,
@@ -270,15 +324,15 @@ def evaluate(model: PPLiteSegResNet18Fast, loader: DataLoader, device: torch.dev
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Train PPLiteSegResNet18Fast (v4.2 recipe)")
+    ap = argparse.ArgumentParser(description="Train PPLiteSegResNet18Fast (v4.3 recipe)")
     ap.add_argument("--manifest", type=Path, required=True, help="JSON with train/val lists")
     ap.add_argument("--data-root", type=Path, default=Path("."))
     ap.add_argument("--output-dir", type=Path, required=True)
-    ap.add_argument("--epochs", type=int, default=24)
+    ap.add_argument("--epochs", type=int, default=26)
     ap.add_argument("--batch-size", type=int, default=32)
-    ap.add_argument("--batches-per-epoch", type=int, default=230)
+    ap.add_argument("--batches-per-epoch", type=int, default=240)
     ap.add_argument("--num-workers", type=int, default=min(4, os.cpu_count() or 2))
-    ap.add_argument("--seed", type=int, default=20261224)
+    ap.add_argument("--seed", type=int, default=20261229)
     ap.add_argument("--force", action="store_true", help="Overwrite if training summary already exists")
     args = ap.parse_args()
 
@@ -357,6 +411,7 @@ def main():
             vm["miou4"]
             - 0.65 * vm["floor_fn_rate"]
             - 0.45 * vm["floor_fp_rate"]
+            - 0.35 * vm["floor_unk70_rate"]
             - 0.45 * vm["baseboard_climb_rate"]
             - 0.50 * vm["contact_fg_rate"]
         )
@@ -369,7 +424,7 @@ def main():
             mark = " *BEST*"
         print(
             f"[Ep {ep:02d}/{args.epochs}] ({rec['sec']:.1f}s) loss={rec['loss']:.4f} "
-            f"mIoU4={vm['miou4']*100:.2f}% Fl={vm['floor_iou']*100:.2f}% "
+            f"mIoU4={vm['miou4']*100:.2f}% Fl={vm['floor_iou']*100:.2f}% u70={vm['floor_unk70_rate']*100:.2f}% "
             f"BB={vm['baseboard_climb_rate']*100:.1f}% cFG={vm['contact_fg_rate']*100:.2f}%{mark}",
             flush=True,
         )

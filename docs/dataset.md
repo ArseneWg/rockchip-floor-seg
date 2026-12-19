@@ -26,24 +26,25 @@ Download **`robot6000_floor5_purified_masks_v4_2.tar.gz`** (`8.90 MB`, Apache-2.
 | `4` | `dynamic_person_pet` | `DynamicObject` | Humans, feet/legs, pets (purified to remove `88` false-dynamic furniture frames) |
 | `255` | `ignore` | Excluded from loss | Unlabeled/invalid boundary pixels |
 
-## Purification Summary Applied to `v4.2`
+## Purification Summary Applied to `v4.2` / `v4.3`
 
-Before training `v4.2`:
+Before training `v4.2` and `v4.3`:
 - **`60` poison training frames excluded** (high-zone wall/window false-green & severe mask corruption).
 - **`355` curtain masks unified** (`Class 1 → Class 3` for cross-domain semantic consistency).
 - **`88` false-dynamic furniture masks fixed** (chairs/stools mislabeled as `Class 4`).
-- **`346 / 346` flat `book` boxes verified 100% clean** and oversampled `3×` in `v4.2`.
+- **`346 / 346` flat `book` boxes verified 100% clean** and oversampled `3×` (`v4.3` additionally boosts `wire` to `3×` and `carpet` to `2×`).
 - **`15` Golden Blind-500 GT errors corrected** (`14` SAM2 glossy-tile mirror reflections mistakenly labeled as solid obstacles + `1` missed flat red carpet).
 
 ## Pairing With Locally Obtained Raw Images
 
-1. Obtain the public low-angle sweeping-robot 6,000-image indoor dataset (`JPEGImages/000001.jpg ... 006000.jpg`) from its original source under its own terms.
+1. Obtain the public low-angle sweeping-robot 6,000-image indoor dataset (`JPEGImages/000001.jpg ... 006000.jpg`) directly from its original upstream release (no upstream license is attached, so raw images are **not** mirrored in this repository):
+   - Upstream archive (`robot6000.zip`, `~1.01 GB`): `https://github.com/MORAN-ASLDK/Pubilc-datasets/releases/download/v1.0/robot6000.zip`
 2. Extract our derivative mask archive:
    ```bash
    mkdir -p data/r6k_masks_v42
    tar -xzf robot6000_floor5_purified_masks_v4_2.tar.gz -C data/r6k_masks_v42
    ```
-3. Generate a ready-to-train manifest (automatically dropping the `60` poison frames and applying exact `v4.2` `3× book` / `3× clean dynamic` / `2× wire-feces-socks` oversampling):
+3. Generate a ready-to-train manifest (automatically dropping the `60` poison frames and applying exact `v4.3` `3× book` / `3× wire` / `3× clean dynamic` / `2× carpet-feces-socks` oversampling):
    ```bash
    python training/prepare_robot6000_manifest.py \
      --images-dir /path/to/robot6000/JPEGImages \

@@ -4,10 +4,10 @@ Pair locally obtained sweeping-robot RGB images with the released derivative arc
 `robot6000_floor5_purified_masks_v4_2.tar.gz` to produce a manifest ready for `training/train.py`
 and `audit/alarms_5bucket.py`.
 
-Applies exact v4.2 purification & oversampling rules:
+Applies exact v4.3 purification & oversampling rules:
   - Excludes all 60 Gate-1 poison training stems from `r6k_poison_excluded_v4_1.json`
   - Oversamples verified-clean Class-4 dynamic frames (3x), flat `book` frames (3x),
-    and thin/small floor hazards (`wire`, `feces`, `socks`, 2x)
+    `wire` frames (3x), `carpet` frames (2x), and `feces`/`socks` hazards (2x)
   - Keeps `val` (250) and `blind` (500, Golden GT) strictly separated with zero leakage
 """
 from __future__ import annotations
@@ -23,6 +23,8 @@ def main() -> None:
     ap.add_argument("--masks-pack-dir", type=Path, required=True, help="Extracted robot6000_floor5_purified_masks_v4_2 dir")
     ap.add_argument("--output-manifest", type=Path, required=True)
     ap.add_argument("--book-boost", type=int, default=3)
+    ap.add_argument("--wire-boost", type=int, default=3)
+    ap.add_argument("--carpet-boost", type=int, default=2)
     ap.add_argument("--c4-boost", type=int, default=3)
     ap.add_argument("--hazard-boost", type=int, default=2)
     ap.add_argument("--require-images", action="store_true", help="Fail if any image file is missing on disk")
@@ -39,7 +41,7 @@ def main() -> None:
     golden_dir = pack / "masks_5c_golden_blind500"
 
     train_out, val_out, blind_out = [], [], []
-    skipped_poison = skipped_missing = book_boosted = c4_boosted = hazard_boosted = 0
+    skipped_poison = skipped_missing = book_boosted = wire_boosted = carpet_boosted = c4_boosted = hazard_boosted = 0
 
     for rec in man["train"]:
         stem = rec["stem"]
@@ -59,7 +61,13 @@ def main() -> None:
         elif "book" in b_cls:
             repeat = max(1, args.book_boost)
             book_boosted += 1
-        elif any(c in ("wire", "feces", "socks") for c in b_cls):
+        elif "wire" in b_cls:
+            repeat = max(1, args.wire_boost)
+            wire_boosted += 1
+        elif "carpet" in b_cls:
+            repeat = max(1, args.carpet_boost)
+            carpet_boosted += 1
+        elif any(c in ("feces", "socks") for c in b_cls):
             repeat = max(1, args.hazard_boost)
             hazard_boosted += 1
         train_out.append({"stem": stem, "image": str(ip), "mask": str(mp), "domain": "robot6000", "repeat": repeat})
@@ -90,6 +98,8 @@ def main() -> None:
             "excluded_poison_train": skipped_poison,
             "c4_boosted": c4_boosted,
             "book_boosted": book_boosted,
+            "wire_boosted": wire_boosted,
+            "carpet_boosted": carpet_boosted,
             "hazard_boosted": hazard_boosted,
             "skipped_missing": skipped_missing,
         },

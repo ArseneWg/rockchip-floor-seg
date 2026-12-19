@@ -1,0 +1,97 @@
+{
+  "contract_version": "4.3.0",
+  "profile": "pp-liteseg-floor5-512x384",
+  "model_file": "pp_liteseg_r18_floor5_v4_3_512x384_rv1126b_int8.rknn",
+  "model_bytes": 12567125,
+  "model_sha256": "b9d5a2c59e34188aaf958ae76f17096966a7db062416867c499ba356cdd6227b",
+  "source_onnx_file": "pp_liteseg_r18_floor5_v4_3_512x384_opset12.onnx",
+  "source_onnx_sha256": "c52b3bcae372fbdd57e31c09b91ba7d1ec09cf7a92b775ae43a09aa14c2ce5e4",
+  "target_platform": "rv1126b",
+  "rknn_toolkit2_version": "2.3.2",
+  "architecture": "PPLiteSegResNet18Fast(num_classes=5, zero-CPU-fallback)",
+  "initialization": "Clean ImageNet-1K ResNet-18 (from-scratch 26 epochs; best_epoch=21; 6-domain stratified batch=32 adding 305 Gate-1 purified hard-mined real office frames + floor-interior ceiling-LED specular glare aug + 18% controlled pitch-down crop + wide AE exposure jitter + wire 3x / carpet 2x / book 3x / clean_c4 3x)",
+  "int8_calibration": "220-image 5-domain zero-leakage calibration (200 clean v4.1 4-domain images + 20 diverse Gate-1 purified hard-mined office training images; zero validation/blind/poison overlap)",
+  "input": {
+    "name": "input_rgb",
+    "layout": "NHWC_UINT8_RGB",
+    "width": 512,
+    "height": 384,
+    "mean_values": [123.675, 116.28, 103.53],
+    "std_values": [58.395, 57.12, 57.375]
+  },
+  "output": {
+    "name": "logits",
+    "layout": "NCHW_INT8",
+    "width": 256,
+    "height": 192,
+    "num_classes": 5,
+    "classes": [
+      {"id": 0, "name": "traversable_floor", "nav_role": "TraversableFloor"},
+      {"id": 1, "name": "rigid_obstacle", "nav_role": "StaticObstacle"},
+      {"id": 2, "name": "thin_hazard", "nav_role": "StaticObstacle"},
+      {"id": 3, "name": "wall_background", "nav_role": "StaticObstacle"},
+      {"id": 4, "name": "dynamic_person_pet", "nav_role": "DynamicObject"}
+    ]
+  },
+  "cpp_postprocess_contract": {
+    "static_obstacle_probability_sum_classes": [1, 2, 3],
+    "dynamic_object_class": 4,
+    "recommended_confidence_gate": 0.70,
+    "confidence_gate_rationale": "Identical binary topology & tensor layout as v4.2.0 (drop-in .rknn replacement). Preserves 0.70 safety gate while eliminating 96.0% of >=3,000px glossy-tile Unknown craters on zero-shot sc850sl walks and 87.5% of >=500px interior craters on unseen 15-min large-office drives.",
+    "speck_suppression_max_area_px": 12,
+    "speck_suppression_implementation": "zero-allocation lexicographic-seed bounded-12 stack BFS (8-connected)",
+    "nchw_fast_path": "4-core flat-plane float INT8 exp-LUT"
+  },
+  "verified_int8_5domain_blind_audit": {
+    "fp32_vs_int8_cos_sim": 0.999667,
+    "fp32_vs_int8_argmax_agree": 0.996231,
+    "unseen_large_office_193_gt": {
+      "floor_iou": 0.9864,
+      "miou_4core": 0.71542,
+      "b1_high_wall": "6 -> 0",
+      "b2_baseboard_climb": "14 -> 1 (-92.9%)",
+      "int_unk70_mean_px": "242.2 -> 31.8 (-86.9%)",
+      "int_unk70_ge_500_frames": "25 -> 0 (-100%)"
+    },
+    "unseen_large_office_full_1789f": {
+      "unk70_mean_px": "179.4 -> 91.6 (-48.9%)",
+      "int_unk70_mean_px": "62.8 -> 20.4 (-67.5%)",
+      "int_unk70_ge_500_frames": "56 -> 7 (-87.5%)",
+      "hi115_ge_200_frames": "2 -> 0"
+    },
+    "zeroshot_sc850sl_347f_never_trained": {
+      "unk70_mean_px": "1063.7 -> 272.0 (-74.4%)",
+      "unk70_ge_3000_frames": "25 -> 1 (-96.0%)",
+      "unk70_ge_1000_frames": "57 -> 6 (-89.5%)",
+      "worst_frame_f249_px": "14311 -> 176 (-98.8%)"
+    },
+    "home_rgb_500_golden_int8": {
+      "floor_iou": 0.94562,
+      "miou_4core": 0.73383,
+      "b1_high_wall": 0,
+      "b2_baseboard_climb": "11/500 (2.2%)",
+      "b3_under_furniture": "1/500 (414px, down from 614px)",
+      "wire_recall_argmax_and_gate070": "88.7% (63/71) / 100.0% (71/71)",
+      "carpet_recall_argmax": "74.4% (32/43, +4.6% vs v4.2)",
+      "feces_recall_gate070": "98.0% (49/50)",
+      "book_recall_argmax_and_gate070": "88.9% (24/27) / 92.6% (25/27)"
+    },
+    "mono_home_180_int8": {
+      "floor_iou": 0.98707,
+      "miou_4core": 0.71322,
+      "b1_high_wall": 0,
+      "b2_baseboard_climb": 0,
+      "m15_clip_temporal_iou": 0.9876
+    },
+    "legacy_office_imx586_340_int8": {
+      "floor_iou": 0.97628,
+      "miou_4core": 0.85406,
+      "grout_specks_cpp12": 4,
+      "raw_b1_gt150_frames": "30 -> 17 (-43.3%)"
+    },
+    "nyuv2_545_unseen_apartments_int8": {
+      "floor_iou": 0.85085,
+      "dynamic_person_pet_iou": 0.62144
+    }
+  }
+}

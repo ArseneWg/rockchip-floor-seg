@@ -1,5 +1,5 @@
 """
-Contact-Band Asymmetric Anti-Climb Loss & Pixel Weighting (v4.2).
+Contact-Band Asymmetric Anti-Climb Loss & Pixel Weighting (v4.3).
 
 Targets the #1 failure mode of indoor low-angle robot segmentation:
 glossy-tile mirror reflections causing traversable-floor green predictions to climb
@@ -38,7 +38,7 @@ def make_contact_weight(mask: np.ndarray) -> np.ndarray:
       - Symmetric 2 px floor/non-floor edge guard: 2.8x
       - 0..22 px strictly ABOVE GT floor where GT == 3 (baseboards/door rails): 2.8x
       - 0..22 px strictly ABOVE GT floor where GT in {1, 2} (cabinet bottoms, books, wires): 3.0x
-      - Thin hazards (Class 2) & Dynamic person/pet (Class 4): >= 2.5x
+      - Thin hazards (Class 2): >= 2.7x; Dynamic person/pet (Class 4): >= 2.5x
     """
     fl = (mask == 0).astype(np.uint8)
     nf = ((mask != 0) & (mask != 255)).astype(np.uint8)
@@ -51,7 +51,7 @@ def make_contact_weight(mask: np.ndarray) -> np.ndarray:
     w[edge] = 2.8
     w[contact_c3] = np.maximum(w[contact_c3], 2.8)
     w[contact_c12] = np.maximum(w[contact_c12], 3.0)
-    w[mask == 2] = np.maximum(w[mask == 2], 2.5)
+    w[mask == 2] = np.maximum(w[mask == 2], 2.7)
     w[mask == 4] = np.maximum(w[mask == 4], 2.5)
     return w
 
@@ -62,8 +62,8 @@ class ContactBandFloorLoss(nn.Module):
     def __init__(
         self,
         num_classes: int = 5,
-        class_weights=(1.38, 1.76, 2.35, 1.38, 2.40),
-        dice_weights=(1.35, 1.50, 1.85, 1.30, 1.90),
+        class_weights=(1.38, 1.78, 2.55, 1.38, 2.45),
+        dice_weights=(1.35, 1.52, 1.95, 1.30, 1.90),
         lambda_dice: float = 0.50,
         lambda_floor_margin: float = 0.95,
         lambda_nonfloor_margin: float = 1.00,
@@ -97,7 +97,7 @@ class ContactBandFloorLoss(nn.Module):
         max_nf = logits[:, 1:].max(dim=1).values
         fm = (targets == 0).float()
         nfm = ((targets != 0) & valid).float()
-        l_fm = (F.relu(max_nf - logits[:, 0] + 0.85) * fm).sum() / (fm.sum() + 1.0)
+        l_fm = (F.relu(max_nf - logits[:, 0] + 0.90) * fm).sum() / (fm.sum() + 1.0)
         l_nfm = (F.relu(logits[:, 0] - max_nf + 0.95) * nfm).sum() / (nfm.sum() + 1.0)
 
         fl_bin = fm.unsqueeze(1)
